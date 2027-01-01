@@ -1,3 +1,4 @@
+use crate::tenant_policy::validate_passkey_assertion_data;
 use soroban_sdk::{
     crypto::{
         bls12_381::{G1Affine, G2Affine},
@@ -17,7 +18,6 @@ use socketfi_shared::{
     key_types::{
         BindingType, BlsSignature, EvmSignature, OwnerSignature, PasskeySignature, StellarSignature,
     },
-    webauthn_validation::validate_passkey_assertion_data,
 };
 
 /// Return the domain separation tag as contract bytes.
@@ -187,6 +187,7 @@ pub fn verify_owner_signature(
     challenge: BytesN<32>,
     signature: OwnerSignature,
 ) -> Result<BindingType, AccountError> {
+    crate::tenant_policy::ensure_initialized(env)?;
     match signature {
         OwnerSignature::Passkey(signature) => {
             verify_passkey(env, challenge, signature)?;
@@ -248,6 +249,7 @@ pub fn verify_bls_recovery_signature(
     challenge: BytesN<32>,
     recovery_signature: BlsSignature,
 ) -> Result<(), AccountError> {
+    crate::tenant_policy::ensure_initialized(env)?;
     verify_bls_key(env, challenge, recovery_signature.signature)?;
     Ok(())
 }

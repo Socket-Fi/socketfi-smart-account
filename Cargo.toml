@@ -1,5 +1,5 @@
 [workspace]
-members = ["account", "factory", "shared", "access", "upgrade"]
+members = ["tenant-account", "account", "factory", "shared", "access", "upgrade", "factory/tests/fixtures/tenant-account"]
 resolver = "2"
 
 [workspace.package]

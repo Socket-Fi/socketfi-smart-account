@@ -1,0 +1,15 @@
+[package]
+name = "socketfi-tenant-account-fixture"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish = false
+description = "TEST ONLY: constructor/policy handshake fixture, not a wallet"
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+soroban-sdk.workspace = true
+socketfi-shared = { path = "../../../../shared" }

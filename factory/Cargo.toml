@@ -19,3 +19,5 @@ upgrade = { path = "../upgrade" }
 soroban-sdk = { workspace = true, features = ["testutils"] }
 k256 = { workspace = true }
 p256 = { workspace = true }
+ed25519-dalek = { workspace = true }
+stellar-strkey = { workspace = true }

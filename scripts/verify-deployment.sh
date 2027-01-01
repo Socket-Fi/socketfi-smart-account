@@ -1,20 +1,21 @@
 #!/usr/bin/env bash
 set -euo pipefail
-if [[ $# != 4 ]]; then
-  echo 'Usage: bash scripts/verify-deployment.sh testnet|mainnet FULL_COMMIT_SHA FACTORY_ID ACCOUNT_ID' >&2
+if [[ $# -lt 4 || $# -gt 5 ]]; then
+  echo 'Usage: bash scripts/verify-deployment.sh testnet|mainnet FULL_COMMIT_SHA FACTORY_ID ACCOUNT_ID [hosted|tenant]' >&2
   exit 2
 fi
 network=$1
 commit=$2
 factory=$3
 account=$4
+case "${5:-hosted}" in hosted) account_role=account ;; tenant) account_role=tenant_account ;; *) echo "Unknown account role" >&2; exit 2 ;; esac
 case "$network" in testnet|mainnet) ;; *) echo 'Unknown network' >&2; exit 2 ;; esac
 [[ "$commit" =~ ^[0-9a-f]{40}$ ]] || { echo 'A full commit SHA is required' >&2; exit 2; }
 [[ "$factory" =~ ^C[A-Z2-7]{55}$ && "$account" =~ ^C[A-Z2-7]{55}$ ]] || {
   echo 'Factory and account must be Stellar contract addresses' >&2; exit 2;
 }
 output=$(mktemp -d "${TMPDIR:-/tmp}/socketfi-deployment-verification.XXXXXX")
-for kind in factory account; do
+for kind in factory "$account_role"; do
   if [[ "$kind" == factory ]]; then address=$factory; else address=$account; fi
   stellar contract fetch --network "$network" --id "$address" --out-file "$output/$kind.wasm"
   gh attestation verify "$output/$kind.wasm" \

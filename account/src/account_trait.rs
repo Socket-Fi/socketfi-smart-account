@@ -3,8 +3,8 @@ use soroban_sdk::{Address, BytesN, Env, Vec};
 use socketfi_shared::{
     account_error::AccountError,
     key_types::{
-        AccountSigner, AuthBindings, BindingChangeResult, BindingType, BlsKeyWithPoP, BlsSignature,
-        EvmSignature, GuardianInfo, OwnerSignature, PasskeySignature,
+        AccountSigner, AuthBindings, BindingChangeResult, BindingType, BlsSignature, GuardianInfo,
+        OwnerSignature,
     },
 };
 
@@ -12,28 +12,6 @@ use crate::session_policy::{SessionPolicy, SessionPolicyInput};
 
 /// Public interface for a SocketFi smart account.
 pub trait AccountTrait {
-    /// Initializes the account with exactly one owner authentication method,
-    /// guardian recovery keys, deployment metadata, and initial account state.
-    /// `rpid_hash` must be present even for an initial Stellar or EVM signer;
-    /// its optional encoding is retained for ABI compatibility.
-    // Preserve the deployed constructor ABI.
-    #[allow(clippy::too_many_arguments)]
-    fn __constructor(
-        env: Env,
-        challenge: BytesN<32>,
-        passkey: Option<BytesN<65>>,
-        passkey_sig: Option<PasskeySignature>,
-        rpid_hash: Option<BytesN<32>>,
-        stellar_signer: Option<BytesN<32>>,
-        stellar_address: Option<Address>,
-        evm_signer: Option<BytesN<20>>,
-        evm_sig: Option<EvmSignature>,
-        bls_keys_pop: Vec<BlsKeyWithPoP>,
-        guardians: Vec<Address>,
-        wasm_hash: BytesN<32>,
-        factory: Address,
-    ) -> Result<(), AccountError>;
-
     /// Adds a missing signer type after every current binding approves and the
     /// candidate signer proves possession.
     fn add_binding(

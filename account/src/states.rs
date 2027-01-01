@@ -6,6 +6,7 @@ use soroban_sdk::{contracttype, crypto::bls12_381::G1Affine, Address, BytesN, En
 #[contracttype]
 pub enum DataKey {
     FactoryContract,
+    TenantPolicy,
     InstalledWasm,
     Owner,
     Guardians,
@@ -188,6 +189,8 @@ pub fn read_installed_wasm_hash(env: &Env) -> Option<BytesN<32>> {
 ///
 /// Removing a missing instance-storage key is safe and does not error.
 #[cfg(test)]
+// Hosted legacy regression helper; tenant tests share this module but do not clear owners.
+#[allow(dead_code)]
 pub fn clear_active_signers(env: &Env) {
     let storage = env.storage().instance();
 

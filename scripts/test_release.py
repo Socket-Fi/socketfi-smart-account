@@ -21,13 +21,29 @@ class ReleaseVerificationTests(unittest.TestCase):
         (folder / "source.tar").write_bytes(b"test source archive")
         for name in ("rustc-version.txt", "cargo-version.txt"):
             (folder / name).write_text("test version\n")
-        manifest = {"schema": 1, "repository": release.REPOSITORY,
+        manifest = {"schema": 2, "repository": release.REPOSITORY,
                     "commit": self.commit, "builder_image": release.IMAGE,
                     "platform": release.PLATFORM, "source_archive": "source.tar",
                     "source_sha256": release.digest(folder / "source.tar"),
                     "wasms": {n: release.digest(folder / n) for n in release.WASMS}}
         (folder / "build.json").write_text(json.dumps(manifest))
         return folder
+
+    def test_legacy_two_artifact_bundle_remains_verifiable(self):
+        one = self.candidate("legacy")
+        manifest = json.loads((one / "build.json").read_text())
+        manifest["schema"] = 1
+        del manifest["wasms"]["socketfi_tenant_account.wasm"]
+        (one / "build.json").write_text(json.dumps(manifest))
+        self.assertEqual(release.validate(one, self.commit)["schema"], 1)
+
+    def test_tenant_artifact_cannot_be_missing_from_new_manifest(self):
+        one = self.candidate("missing")
+        manifest = json.loads((one / "build.json").read_text())
+        del manifest["wasms"]["socketfi_tenant_account.wasm"]
+        (one / "build.json").write_text(json.dumps(manifest))
+        with self.assertRaisesRegex(ValueError, "artifacts required"):
+            release.validate(one, self.commit)
 
     def test_identical_candidates_produce_checksums(self):
         one, two = self.candidate("one"), self.candidate("two")

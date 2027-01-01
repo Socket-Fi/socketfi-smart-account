@@ -8,3 +8,7 @@ pub mod ttl;
 mod upgrade_types;
 pub mod webauthn_helper;
 pub mod webauthn_validation;
+
+mod json_syntax;
+pub mod tenant;
+pub mod tenant_webauthn;

@@ -39,6 +39,11 @@ pub enum AccountError {
     InvalidAuthenticatorData = 404,
     UserPresenceRequired = 405,
     UserVerificationRequired = 406,
+    InvalidClientData = 407,
+    InvalidOrigin = 408,
+    CrossOriginNotAllowed = 409,
+    TenantPolicyMissing = 410,
+    InvalidTenantInitialization = 411,
 
     // ============================================================
     // Stellar / Signer

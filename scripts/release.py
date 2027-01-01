@@ -13,7 +13,8 @@ import tempfile
 REPOSITORY = "Socket-Fi/socketfi-smart-account"
 IMAGE = "docker.io/library/rust@sha256:307d198027388f780db83929487de35084a73ecbaa31319989438db38103439f"
 PLATFORM = "linux/amd64"
-WASMS = ("socketfi_account.wasm", "socketfi_factory.wasm")
+LEGACY_WASMS = ("socketfi_account.wasm", "socketfi_factory.wasm")
+WASMS = ("socketfi_account.wasm", "socketfi_factory.wasm", "socketfi_tenant_account.wasm")
 
 
 def digest(path):
@@ -55,7 +56,7 @@ def build(output):
             IMAGE, "bash", "/input/build-contracts.sh",
         ], check=True)
     manifest = {
-        "schema": 1, "repository": REPOSITORY, "commit": commit,
+        "schema": 2, "repository": REPOSITORY, "commit": commit,
         "builder_image": IMAGE, "platform": PLATFORM,
         "source_archive": "source.tar", "source_sha256": digest(out / "source.tar"),
         "cargo_lock_sha256": digest(root / "Cargo.lock"),
@@ -64,7 +65,8 @@ def build(output):
         "cargo": (out / "cargo-version.txt").read_text().strip(),
         "wasms": {name: digest(out / name) for name in WASMS},
         "external_optimizer": None,
-        "checks": ["format", "strict-clippy", "workspace-unit-tests", "release-wasm-lifecycle"],
+        "checks": ["format", "strict-clippy", "workspace-unit-tests", "release-wasm-lifecycle",
+                   "tenant-factory-wasm-lifecycle", "tenant-account-wasm-lifecycle"],
     }
     (out / "build.json").write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n")
     print(f"Built commit {commit} into {out}")
@@ -75,16 +77,19 @@ def validate(directory, commit):
     data = json.loads((directory / "build.json").read_text())
     if not re.fullmatch(r"[0-9a-f]{40}", commit):
         raise ValueError("Expected a full 40-character commit SHA")
-    for key, expected in {"schema": 1, "repository": REPOSITORY, "commit": commit,
+    if data.get("schema") not in (1, 2):
+        raise ValueError("Unexpected schema")
+    artifacts = LEGACY_WASMS if data["schema"] == 1 else WASMS
+    for key, expected in {"repository": REPOSITORY, "commit": commit,
                           "builder_image": IMAGE, "platform": PLATFORM,
                           "source_archive": "source.tar"}.items():
         if data.get(key) != expected:
             raise ValueError(f"Unexpected {key} in {directory}")
     if data.get("source_sha256") != digest(directory / "source.tar"):
         raise ValueError("Source archive checksum mismatch")
-    if set(data.get("wasms", {})) != set(WASMS):
-        raise ValueError("Expected exactly the account and factory artifacts")
-    for name in WASMS:
+    if set(data.get("wasms", {})) != set(artifacts):
+        raise ValueError("Expected exactly the artifacts required by this manifest schema")
+    for name in artifacts:
         artifact = directory / name
         if artifact.read_bytes()[:8] != b"\0asm\x01\0\0\0":
             raise ValueError(f"Invalid WASM header: {name}")
@@ -98,9 +103,10 @@ def compare(first, second, output, commit):
     if left != right:
         raise ValueError("Independent builds differ; refusing to prepare attestations")
     out = empty_output(output)
-    for name in (*WASMS, "source.tar", "build.json", "rustc-version.txt", "cargo-version.txt"):
+    artifacts = LEGACY_WASMS if left["schema"] == 1 else WASMS
+    for name in (*artifacts, "source.tar", "build.json", "rustc-version.txt", "cargo-version.txt"):
         shutil.copyfile(Path(first) / name, out / name)
-    names = (*WASMS, "source.tar", "build.json", "rustc-version.txt", "cargo-version.txt")
+    names = (*artifacts, "source.tar", "build.json", "rustc-version.txt", "cargo-version.txt")
     (out / "SHA256SUMS").write_text("".join(f"{digest(out / name)}  {name}\n" for name in names))
     print(f"Both isolated builds match for {commit}")
 
