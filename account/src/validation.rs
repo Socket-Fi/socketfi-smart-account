@@ -10,9 +10,9 @@ use socketfi_shared::{
     key_types::{
         extract_bls_keys, BlsKeyWithPoP, EvmSignature, PasskeySignature, StellarSignature,
     },
-    webauthn_validation::validate_passkey_assertion_data,
 };
 
+use crate::tenant_policy::validate_passkey_assertion_data;
 use soroban_sdk::{
     address_payload::AddressPayload,
     auth::Context,
@@ -65,6 +65,16 @@ pub fn verify_each_bls_key(
     // Hash the payload into a point in G2 using the configured DST.
     let msg_g2 = bls.hash_to_g2(&challenge.into(), &dst);
 
+    verify_bls_key_with_message(e, msg_g2, neg_g1, bls_key_pop)
+}
+
+fn verify_bls_key_with_message(
+    e: &Env,
+    msg_g2: G2Affine,
+    neg_g1: G1Affine,
+    bls_key_pop: BlsKeyWithPoP,
+) -> Result<(), AccountError> {
+    let bls = e.crypto().bls12_381();
     // Prepare the two input vectors for pairing verification.
     let vp1 = vec![&e, G1Affine::from_bytes(bls_key_pop.key), neg_g1];
     let vp2 = vec![&e, msg_g2, G2Affine::from_bytes(bls_key_pop.sig)];
@@ -131,8 +141,15 @@ pub fn validate_verify_bls_key_set_pop(
     let keys = extract_bls_keys(env, bls_keys_pop.clone());
     let agg = validate_bls_key_set(env, keys)?;
 
+    // Every PoP signs the same creation challenge. Compute the shared message
+    // point once; retain independent pairing verification for every signer.
+    let msg = env
+        .crypto()
+        .bls12_381()
+        .hash_to_g2(&challenge.into(), &Bytes::from_slice(env, DST.as_bytes()));
+    let neg_g1 = G1Affine::from_bytes(g1_group_gen_point(env));
     for bls_key_pop in bls_keys_pop.iter() {
-        verify_each_bls_key(env, challenge.clone(), bls_key_pop)?;
+        verify_bls_key_with_message(env, msg.clone(), neg_g1.clone(), bls_key_pop)?;
     }
     Ok(agg)
 }

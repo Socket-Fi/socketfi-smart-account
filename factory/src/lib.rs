@@ -17,3 +17,7 @@ mod rpid_tests;
 
 #[cfg(test)]
 mod creation_tests;
+
+#[cfg(test)]
+mod tenant_tests;
+mod tenants;

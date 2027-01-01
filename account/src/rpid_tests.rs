@@ -1,6 +1,5 @@
 use crate::{
     account::Account,
-    account_trait::AccountTrait,
     states::{clear_active_signers, read_passkey, read_rpid_hash, read_stellar_signer},
 };
 use socketfi_shared::{

@@ -43,15 +43,22 @@ print(json.dumps([{"verificationResult": {"statement": {"subject": [{
         path.write_text(f"#!{sys.executable}\n" + content)
         path.chmod(0o755)
 
-    def run_verifier(self, network="testnet", **environment):
+    def run_verifier(self, network="testnet", role="hosted", **environment):
         return subprocess.run(["bash", str(self.script), network, "a" * 40,
-                               "C" + "A" * 55, "C" + "B" * 55],
+                               "C" + "A" * 55, "C" + "B" * 55, role],
                               env=dict(self.environment, **environment), capture_output=True, text=True)
 
     def test_both_verified_roles_succeed(self):
         result = self.run_verifier()
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("Verified code provenance", result.stdout)
+
+    def test_tenant_role_succeeds(self):
+        result = self.run_verifier(role="tenant")
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_unknown_role_is_rejected(self):
+        self.assertNotEqual(self.run_verifier(role="typo").returncode, 0)
 
     def test_unknown_network_is_rejected(self):
         result = self.run_verifier("public-typo")

@@ -1134,6 +1134,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "serde-json-wasm"
+version = "1.0.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f05da0d153dd4595bdffd5099dc0e9ce425b205ee648eb93437ff7302af8c9a5"
+dependencies = [
+ "serde",
+]
+
+[[package]]
 name = "serde_core"
 version = "1.0.228"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1266,11 +1275,13 @@ dependencies = [
 name = "socketfi-factory"
 version = "0.1.0"
 dependencies = [
+ "ed25519-dalek",
  "k256",
  "p256",
  "socketfi-access",
  "socketfi-shared",
  "soroban-sdk",
+ "stellar-strkey 0.0.16",
  "upgrade",
 ]
 
@@ -1278,6 +1289,29 @@ dependencies = [
 name = "socketfi-shared"
 version = "0.1.0"
 dependencies = [
+ "serde",
+ "serde-json-wasm",
+ "soroban-sdk",
+]
+
+[[package]]
+name = "socketfi-tenant-account"
+version = "0.1.0"
+dependencies = [
+ "ed25519-dalek",
+ "k256",
+ "p256",
+ "socketfi-access",
+ "socketfi-shared",
+ "soroban-sdk",
+ "stellar-strkey 0.0.16",
+]
+
+[[package]]
+name = "socketfi-tenant-account-fixture"
+version = "0.1.0"
+dependencies = [
+ "socketfi-shared",
  "soroban-sdk",
 ]
 

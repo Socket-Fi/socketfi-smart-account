@@ -326,3 +326,18 @@ changes, and release requirements are documented in
 ## License
 
 Licensed under the Apache License 2.0. See [LICENSE](LICENSE) for details.
+
+## Custom-RP tenant provisioning (factory phase)
+
+The factory has an additive, governed tenant policy and deployment interface.
+Hosted account creation is unchanged. See [tenant factory provisioning](docs/tenant-factory.md)
+for the ABI, authorization model, tests and change map. Custom-RP deployment still
+requires the next tenant-aware account implementation; the test constructor fixture
+is not a wallet and must never be approved for production.
+
+### Tenant-bound accounts
+
+The dedicated `socketfi-tenant-account` package adds account-local RP and origin
+policy without changing the hosted constructor. See [tenant account guide](docs/tenant-account.md)
+and [validation evidence](docs/tenant-account-validation.md). TESTNET and PUBLIC
+use identical account code and BLS verification; only provisioning authority differs.
