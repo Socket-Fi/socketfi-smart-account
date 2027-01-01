@@ -21,6 +21,57 @@ fn wasm(name: &str) -> std::vec::Vec<u8> {
     .expect("run make build and make build-tenant-fixture first")
 }
 
+#[test]
+fn real_factory_wasm_enforces_network_upgrade_delay() {
+    use upgrade::errors::UpgradeError;
+    for public in [false, true] {
+        let (e, factory, _, _, _, voters) = setup_network(public);
+        let duration = if public { 604_800u64 } else { 60u64 };
+        e.mock_auths(&[]);
+        assert_eq!(
+            e.invoke_contract::<u64>(
+                &factory,
+                &Symbol::new(&e, "get_upgrade_voting_duration"),
+                Vec::new(&e)
+            ),
+            duration
+        );
+        e.mock_all_auths();
+        e.ledger().set_timestamp(10_000);
+        let candidate = BytesN::from_array(&e, &[91; 32]);
+        e.invoke_contract::<()>(
+            &factory,
+            &Symbol::new(&e, "propose_upgrade"),
+            (String::from_str(&e, "account"), candidate.clone()).into_val(&e),
+        );
+        for voter in voters.iter() {
+            e.invoke_contract::<()>(
+                &factory,
+                &Symbol::new(&e, "cast_vote"),
+                (voter, candidate.clone()).into_val(&e),
+            );
+        }
+        e.ledger().set_timestamp(10_000 + duration - 1);
+        assert_eq!(
+            e.try_invoke_contract::<BytesN<32>, UpgradeError>(
+                &factory,
+                &Symbol::new(&e, "apply_upgrade"),
+                Vec::new(&e)
+            ),
+            Err(Ok(UpgradeError::VotingStillOngoing))
+        );
+        e.ledger().set_timestamp(10_000 + duration);
+        assert_eq!(
+            e.invoke_contract::<BytesN<32>>(
+                &factory,
+                &Symbol::new(&e, "apply_upgrade"),
+                Vec::new(&e)
+            ),
+            candidate
+        );
+    }
+}
+
 fn setup() -> (
     Env,
     Address,

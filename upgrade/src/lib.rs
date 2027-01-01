@@ -18,8 +18,11 @@ use crate::voters::{
 };
 
 use socketfi_shared::ttl::bump_persistent;
-use socketfi_shared::{constants::UPGRADE_VOTING_DURATION_SECONDS, events};
-use soroban_sdk::{Address, BytesN, Env, Map, String, Vec};
+use socketfi_shared::{
+    constants::{TESTNET_UPGRADE_VOTING_DURATION_SECONDS, UPGRADE_VOTING_DURATION_SECONDS},
+    events,
+};
+use soroban_sdk::{Address, Bytes, BytesN, Env, Map, String, Vec};
 use storage::{has_active_upgrade_proposal, write_proposal_snapshot};
 use voters::get_voter_info;
 
@@ -59,6 +62,20 @@ pub fn init_governance_voters(e: &Env, voters: &Vec<Address>) -> Result<(), Upgr
     initialize_voters(e, voters)
 }
 
+/// The host network identity, never a caller-supplied network label, selects the delay.
+/// PUBLIC and every other network retain the seven-day production default.
+pub fn upgrade_voting_duration(e: &Env) -> u64 {
+    let testnet: BytesN<32> = e
+        .crypto()
+        .sha256(&Bytes::from_slice(e, b"Test SDF Network ; September 2015"))
+        .into();
+    if e.ledger().network_id() == testnet {
+        TESTNET_UPGRADE_VOTING_DURATION_SECONDS
+    } else {
+        UPGRADE_VOTING_DURATION_SECONDS
+    }
+}
+
 // Creates a new upgrade proposal and snapshots governance state.
 //
 // SECURITY:
@@ -84,7 +101,7 @@ pub fn create_upgrade_proposal(
     let deadline = e
         .ledger()
         .timestamp()
-        .checked_add(UPGRADE_VOTING_DURATION_SECONDS)
+        .checked_add(upgrade_voting_duration(e))
         .ok_or(UpgradeError::ArithmeticOverflow)?;
 
     write_proposal_snapshot(e, approval_threshold, &voters);
@@ -322,6 +339,71 @@ mod tests {
             init_factory_wasm_hash(&env, &BytesN::from_array(&env, &[2; 32]));
         });
         (env, host, voters)
+    }
+
+    #[test]
+    fn network_delay_enforces_boundary_without_changing_quorum() {
+        for (phrase, duration) in [
+            (b"Test SDF Network ; September 2015".as_slice(), 60),
+            (
+                b"Public Global Stellar Network ; September 2015".as_slice(),
+                604_800,
+            ),
+            (b"unrecognized private network".as_slice(), 604_800),
+        ] {
+            let (env, host, voters) = setup();
+            env.ledger().set_network_id(
+                env.crypto()
+                    .sha256(&Bytes::from_slice(&env, phrase))
+                    .to_array(),
+            );
+            let candidate = BytesN::from_array(&env, &[7; 32]);
+            env.as_contract(&host, || {
+                assert_eq!(upgrade_voting_duration(&env), duration);
+                create_upgrade_proposal(&env, String::from_str(&env, "account"), &candidate)
+                    .unwrap();
+                assert_eq!(get_upgrade_voting_deadline(&env), 1_000 + duration);
+                for index in 0..3 {
+                    write_cast_vote(&env, &voters.get_unchecked(index), &candidate).unwrap();
+                }
+            });
+            env.ledger().set_timestamp(1_000 + duration - 1);
+            env.as_contract(&host, || {
+                assert_eq!(execute_upgrade(&env), Err(UpgradeError::VotingStillOngoing))
+            });
+            env.ledger().set_timestamp(1_000 + duration);
+            env.as_contract(&host, || {
+                assert_eq!(
+                    write_cast_vote(&env, &voters.get_unchecked(3), &candidate),
+                    Err(UpgradeError::VotingClosed)
+                );
+                assert_eq!(execute_upgrade(&env), Ok(candidate.clone()));
+            });
+        }
+    }
+
+    #[test]
+    fn testnet_minute_never_substitutes_for_required_votes() {
+        let (env, host, voters) = setup();
+        env.ledger().set_network_id(
+            env.crypto()
+                .sha256(&Bytes::from_slice(
+                    &env,
+                    b"Test SDF Network ; September 2015",
+                ))
+                .to_array(),
+        );
+        let candidate = BytesN::from_array(&env, &[8; 32]);
+        env.as_contract(&host, || {
+            create_upgrade_proposal(&env, String::from_str(&env, "account"), &candidate).unwrap();
+            for index in 0..2 {
+                write_cast_vote(&env, &voters.get_unchecked(index), &candidate).unwrap();
+            }
+        });
+        env.ledger().set_timestamp(1_060);
+        env.as_contract(&host, || {
+            assert_eq!(execute_upgrade(&env), Err(UpgradeError::DidNotPass))
+        });
     }
 
     #[test]

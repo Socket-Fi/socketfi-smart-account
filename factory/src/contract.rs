@@ -259,6 +259,12 @@ use soroban_sdk::IntoVal;
 
 #[contractimpl]
 impl FactoryContract {
+    /// Upgrade voting delay on the actual network: 60 seconds on TESTNET,
+    /// seven days on PUBLIC and all other network identities.
+    pub fn get_upgrade_voting_duration(e: Env) -> u64 {
+        upgrade::upgrade_voting_duration(&e)
+    }
+
     /// Separate catalog: never updates get_latest_account_wasm or hosted creation.
     pub fn set_tenant_code(
         e: Env,
